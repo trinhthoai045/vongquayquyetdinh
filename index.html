@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vòng Quay Quyết Định Số Phận</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #333;
+        }
+
+        h1 {
+            color: #d63384;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 24px;
+        }
+
+        p.subtitle {
+            color: #666;
+            margin-bottom: 25px;
+            text-align: center;
+            font-style: italic;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin-bottom: 30px;
+        }
+
+        /* Kim chỉ */
+        .arrow {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid #ff4757;
+            z-index: 10;
+            filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.3));
+        }
+
+        /* Vòng quay Canvas */
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+            transition: transform 5s cubic-bezier(0.15, 0.99, 0.18, 1);
+        }
+
+        /* Nút quay */
+        button {
+            background: linear-gradient(45deg, #ff4757, #ff6b81);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(255, 71, 87, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255, 71, 87, 0.6);
+        }
+
+        button:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Pop-up Kết quả */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 85%;
+            animation: popIn 0.5s ease;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-content h2 { color: #ff4757; margin-bottom: 10px; }
+        .modal-content p { font-size: 18px; color: #444; margin-bottom: 20px; }
+        .close-btn {
+            background: #2ed573;
+            padding: 10px 25px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>✨ VÒNG QUAY NGUYỆN VỌNG ✨</h1>
+    <p class="subtitle">Thử xem hôm nay xem anh phải làm gì nào!</p>
+
+    <div class="wheel-container">
+        <div class="arrow"></div>
+        <canvas id="wheel" width="400" height="400"></canvas>
+    </div>
+
+    <button id="spin-btn" onclick="spin()">QUAY NGAY ❤️</button>
+
+    <!-- Modal Kết Quả -->
+    <div class="modal" id="result-modal">
+        <div class="modal-content">
+            <h2>🎉 BẤT NGỜ CHƯA! 🎉</h2>
+            <p id="result-text"></p>
+            <button class="close-btn" onclick="closeModal()">Nhận quà ngay!</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spin-btn');
+
+        // Danh sách các ô hiển thị trên vòng quay
+        const options = [
+            "Mua cho em bé 1 ly trà dâu ",
+            "Tự mình bị block 1 ngày",
+            "Không bao giờ đi chơi bida dưới quê",
+            "Mua mì cay cho bé iuu ",
+            "Mua trà sữa gạo cho em bé iuu ",
+            "Không bao giờ dii cf dưới quê"
+        ];
+
+        const colors = ['#ff7675', '#74b9ff', '#55efc4', '#ffeaa7', '#a29bfe', '#fd79a8'];
+        const numOptions = options.length;
+        const arcSize = (2 * Math.PI) / numOptions;
+        let currentRotation = 0;
+
+        // Vẽ vòng quay
+        function drawWheel() {
+            ctx.clearRect(0, 0, 400, 400);
+            for (let i = 0; i < numOptions; i++) {
+                const angle = i * arcSize;
+                
+                // Vẽ ô màu
+                ctx.beginPath();
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.moveTo(200, 200);
+                ctx.arc(200, 200, 190, angle, angle + arcSize);
+                ctx.lineTo(200, 200);
+                ctx.fill();
+                ctx.stroke();
+
+                // Vẽ chữ
+                ctx.save();
+                ctx.translate(200, 200);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 15px Segoe UI";
+                
+                // Xử lý xuống dòng cho text
+                const lines = options[i].split('\n');
+                lines.forEach((line, index) => {
+                    ctx.fillText(line, 170, (index * 18) - 5);
+                });
+            
+                ctx.restore();
+            }
+        }
+
+        drawWheel();
+
+        // Hàm quay - CẤU HÌNH CỐ ĐỊNH KẾT QUẢ
+        function spin() {
+            spinBtn.disabled = true;
+
+            // Vị trí Ô Trà Dâu là ô đầu tiên (index 0).
+            // Để ô index 0 nằm ngay dưới kim chỉ (ở góc top / -90 độ),
+            // Ta tính toán chính xác góc cần quay.
+            
+            const targetIndex = 0; // Ô số 0: Trà dâu
+            const rounds = 6; // Quay 6 vòng cho hồi hộp
+            
+            // Tính toán góc xoay chính xác để ô index 0 rơi đúng vào Kim (phía trên)
+            const targetAngleDegree = 360 - (targetIndex * (360 / numOptions)) - (360 / numOptions / 2) - 90;
+            const totalRotation = (rounds * 360) + targetAngleDegree;
+
+            canvas.style.transform = `rotate(${totalRotation}deg)`;
+
+            // Đợi quay xong 5 giây thì hiện kết quả
+            setTimeout(() => {
+                showResult();
+            }, 5000);
+        }
+
+        function showResult() {
+            const modal = document.getElementById('result-modal');
+            const resultText = document.getElementById('result-text');
+            resultText.innerHTML = "Vũ trụ đã phán:<br><b>Mua 1 ly trà dâu (Giao trong 5 phút)!</b><br><br>🥤 Mở cửa ra nhận quà đi nèee!";
+            modal.style.display = "flex";
+        }
+
+        function closeModal() {
+            document.getElementById('result-modal').style.display = "none";
+        }
+    </script>
+</body>
+</html>
